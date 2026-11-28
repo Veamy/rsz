@@ -12,8 +12,6 @@ docker compose up -d postgres
 ./mvnw spring-boot:run
 ```
 
-Без БД, зі сховищем у пам'яті: `./mvnw spring-boot:run -Dspring-boot.run.profiles=inmemory`.
-
 Тестам Postgres не потрібен: інтеграційні тести самі піднімають його через Testcontainers
 (потрібен лише запущений Docker).
 
@@ -165,3 +163,81 @@ $ docker compose exec postgres psql -U bookstore -d bookstore -c "SELECT id, tit
   6 | Інтернат             | Сергій Жадан          | 360.00 |           2017 | Роман
 (6 rows)
 ```
+
+## Заняття 2.3 — Liquibase, пагінація, VIEW і функція
+
+### Liquibase замість `ddl-auto: update`
+
+Схему й стартові дані тепер створюють міграції, а Hibernate лише перевіряє схему
+(`ddl-auto: validate`): якщо таблиця не збігається з `@Entity`, застосунок не стартує.
+
+```
+src/main/resources/db/changelog/
+├── db.changelog-master.yaml        ← єдина точка входу, підключає файли по черзі
+└── changes/
+    ├── 001-create-books.yaml        ← createTable books
+    ├── 002-seed-books.yaml          ← 22 книги + зсув лічильника id на 23
+    └── 003-view-and-function.yaml   ← VIEW books_cheap і функція count_books_by_author
+```
+
+Застосовані changeSet-и Liquibase записує в таблицю `databasechangelog`, тому кожен виконується
+лише раз. **Вже застосований changeSet не редагують** — Liquibase зберігає його контрольну суму
+і при зміні не дасть застосунку стартувати. Нові зміни додають новим файлом.
+
+`BookSeeder` видалено: стартові книги тепер дає міграція `002`.
+
+> ⚠️ **Один раз після переходу з 2.1:** у томі `pgdata` лишилась таблиця, яку створив Hibernate,
+> і Liquibase не зможе створити її вдруге. Видали старі дані:
+> ```bash
+> docker compose down -v
+> ```
+> Далі `docker compose up --build` створить усе з нуля з міграцій.
+
+### Пагінація і сортування
+
+`GET /api/books/page?page=0&size=10&sort=price,desc&genre=роман&author=жадан`
+
+- Spring сам збирає `Pageable` з параметрів `page`, `size`, `sort`; без параметрів —
+  `@PageableDefault(size = 10, sort = "id")`, максимум `size` — 50.
+- Репозиторій повертає `Page<Book>`: Spring виконує запит із `LIMIT/OFFSET` і окремий
+  `COUNT`, тому відомі `totalElements` і `totalPages`.
+- Назовні йде власний `PageDto` (`content`, `page`, `size`, `totalElements`, `totalPages`),
+  а не Spring-тип `Page`.
+- Фільтр — JPQL `@Query` з опційними параметрами `(:genre IS NULL OR ...)`. Нижній регістр і
+  `%...%` будує адаптер: `LOWER()` над `null`-параметром ламається на PostgreSQL.
+- Сортувати можна лише за дозволеними полями (білий список у сервісі). Інакше — `400`, а не
+  помилка БД: з власним `@Query` Spring сам поле сортування не перевіряє.
+
+Ланцюжок той самий: `BookController` → `BookService` → `BookRepository` (інтерфейс) →
+`JpaBookRepositoryAdapter` → `BookJpaRepository`.
+
+### VIEW і збережена функція
+
+- **VIEW `books_cheap`** — збережений запит «книги до 250 грн». Читається нативним SQL
+  (`nativeQuery = true`), бо JPQL знає лише сутності. Для сторінок нативному запиту потрібен
+  окремий `countQuery`. Ендпоінт: `GET /api/books/cheap`.
+- **Функція `count_books_by_author(text)`** — рахує книги за частиною імені автора.
+  Викликається `SELECT count_books_by_author(:authorPart)`. Ендпоінт: `GET /api/books/count?author=`.
+
+Подивитись напряму:
+
+```bash
+docker compose exec postgres psql -U bookstore -d bookstore -c "SELECT title, price FROM books_cheap;"
+```
+```bash
+docker compose exec postgres psql -U bookstore -d bookstore -c "SELECT count_books_by_author('жадан');"
+```
+
+### Тести 2.3
+
+`BookApiIntegrationTest` (Testcontainers, реальний Postgres, кожен тест чистить таблицю і створює
+свої книги):
+- 25 книг, `size=10` → 10 у вмісті, `totalElements=25`, `totalPages=3`; остання сторінка — 5 книг;
+- `sort=price,desc` → найдорожча перша;
+- фільтр `genre` + частина `author` без урахування регістру;
+- невідоме поле сортування → `400`;
+- VIEW: лише книги до 250 грн, найдешевші спочатку; сторінки поверх view з `countQuery`;
+- функція: кількість книг автора за частиною імені.
+
+Плюс модульні тести сервісу (маппінг `Page` → `PageDto`, білий список сортування) і тести
+контролера (`Pageable` з параметрів, значення за замовчуванням, `400` на `size=500` і без `author`).
