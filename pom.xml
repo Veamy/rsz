@@ -37,6 +37,11 @@
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Liquibase: the database schema and start data come from migrations -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+        </dependency>
         <!-- /actuator/health, used by the Docker healthcheck -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

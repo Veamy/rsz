@@ -10,15 +10,20 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:bookstore}
   jpa:
     hibernate:
-      # Hibernate creates and updates tables from the entities. Fine for learning;
-      # in production use validate/none and migrations (Liquibase, lesson 2.2).
-      ddl-auto: update
+      # validate: Hibernate does NOT create or change tables any more. It only checks at startup
+      # that the tables match the entities. The schema is made by Liquibase migrations.
+      ddl-auto: validate
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
     # Turn off Open Session In View: the DB session must not stay open for the whole HTTP request.
     open-in-view: false
+
+  # Liquibase runs at startup and applies new changeSets from this master file.
+  # Applied changeSets are recorded in the DATABASECHANGELOG table, so each runs only once.
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
 
 server:
   port: 8080
