@@ -4,6 +4,8 @@ import com.ua.rsz.domain.Book;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
+import com.ua.rsz.web.dto.PageDto;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 /** Turns a {@link Book} into DTOs for the client, and a request back into a {@link Book}. */
@@ -31,6 +33,17 @@ public class BookMapper {
                 book.getPages(),
                 book.getCoverUrl(),
                 book.getDescription()
+        );
+    }
+
+    /** Turns a page of books into our own PageDto with book cards. */
+    public PageDto<BookCardDto> toCardPage(Page<Book> page) {
+        return new PageDto<>(
+                page.map(this::toCard).getContent(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
         );
     }
 

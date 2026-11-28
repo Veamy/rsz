@@ -1,7 +1,11 @@
 package com.ua.rsz.repository.jpa;
 
 import com.ua.rsz.domain.Book;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -13,4 +17,20 @@ import java.util.List;
 public interface BookJpaRepository extends JpaRepository<Book, Long> {
 
     List<Book> findByGenreIgnoreCaseOrderById(String genre);
+
+    /**
+     * Page of books with two optional filters. A null parameter switches its filter off.
+     * The values come already in lower case (and with % for the author) from the adapter:
+     * calling LOWER() on a null parameter breaks on PostgreSQL, so we only lower the column.
+     * Spring adds ORDER BY, LIMIT and OFFSET from the Pageable and runs a second COUNT query
+     * for totalElements.
+     */
+    @Query("""
+            SELECT b FROM Book b
+            WHERE (:genre IS NULL OR LOWER(b.genre) = CAST(:genre AS string))
+              AND (:authorPattern IS NULL OR LOWER(b.author) LIKE CAST(:authorPattern AS string))
+            """)
+    Page<Book> findPage(@Param("genre") String genre,
+                        @Param("authorPattern") String authorPattern,
+                        Pageable pageable);
 }

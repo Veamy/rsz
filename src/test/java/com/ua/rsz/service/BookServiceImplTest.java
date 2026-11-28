@@ -2,13 +2,19 @@ package com.ua.rsz.service;
 
 import com.ua.rsz.domain.Book;
 import com.ua.rsz.exception.BookNotFoundException;
+import com.ua.rsz.exception.InvalidSortException;
 import com.ua.rsz.repository.BookRepository;
 import com.ua.rsz.service.mapper.BookMapper;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
+import com.ua.rsz.web.dto.PageDto;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -69,6 +75,32 @@ class BookServiceImplTest {
 
         assertThat(cards).extracting(BookCardDto::title).containsExactly("Кобзар");
         verify(repository).findByGenre("Поезія");
+    }
+
+    @Test
+    void findPage_mapsSpringPageToPageDto() {
+        Pageable pageable = PageRequest.of(1, 2, Sort.by("price"));
+        // repository says: page 1 of size 2 holds one book, and there are 3 books in total
+        when(repository.findPage("Поезія", null, pageable))
+                .thenReturn(new PageImpl<>(List.of(sampleBook()), pageable, 3));
+
+        PageDto<BookCardDto> page = service.findPage("Поезія", null, pageable);
+
+        assertThat(page.content()).extracting(BookCardDto::title).containsExactly("Кобзар");
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.size()).isEqualTo(2);
+        assertThat(page.totalElements()).isEqualTo(3);
+        assertThat(page.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void findPage_unknownSortField_throws_andDoesNotQuery() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("color"));
+
+        assertThatThrownBy(() -> service.findPage(null, null, pageable))
+                .isInstanceOf(InvalidSortException.class)
+                .hasMessageContaining("color");
+        verify(repository, never()).findPage(any(), any(), any());
     }
 
     @Test

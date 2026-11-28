@@ -6,16 +6,21 @@ import com.ua.rsz.service.BookService;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
+import com.ua.rsz.web.dto.PageDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -83,6 +88,43 @@ class BookControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
         verify(bookService).findAll("Поезія");
+    }
+
+    @Test
+    void page_buildsPageableFromQuery_andReturnsPageDto() throws Exception {
+        when(bookService.findPage(eq("Роман"), eq("жадан"), any(Pageable.class))).thenReturn(new PageDto<>(
+                List.of(new BookCardDto(5L, "Ворошиловград", "Сергій Жадан", new BigDecimal("385.00"), null)),
+                1, 5, 6, 2));
+
+        mockMvc.perform(get("/api/books/page")
+                        .param("genre", "Роман").param("author", "жадан")
+                        .param("page", "1").param("size", "5").param("sort", "price,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].title").value("Ворошиловград"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalElements").value(6))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookService).findPage(eq("Роман"), eq("жадан"), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(5);
+        assertThat(pageable.getValue().getSort().getOrderFor("price").getDirection())
+                .isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void page_withoutParams_usesDefaults_page0_size10_sortById() throws Exception {
+        when(bookService.findPage(any(), any(), any(Pageable.class)))
+                .thenReturn(new PageDto<>(List.of(), 0, 10, 0, 0));
+
+        mockMvc.perform(get("/api/books/page")).andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(bookService).findPage(eq(null), eq(null), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isZero();
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(10);
+        assertThat(pageable.getValue().getSort().getOrderFor("id")).isNotNull();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.ua.rsz.web;
 
 import com.ua.rsz.exception.BookNotFoundException;
+import com.ua.rsz.exception.InvalidSortException;
 import com.ua.rsz.web.dto.ErrorResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -44,6 +45,13 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleUnreadable(HttpMessageNotReadableException ex) {
         return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Bad Request",
                 "Некоректне тіло запиту (очікується JSON)");
+    }
+
+    /** sort=... names a field the book does not have, e.g. ?sort=color → 400. */
+    @ExceptionHandler(InvalidSortException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleBadSort(InvalidSortException ex) {
+        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
     }
 
     /** A path or query value has the wrong type, e.g. /api/books/abc → 400. */

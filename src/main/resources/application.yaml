@@ -25,6 +25,12 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
+  # ?size= larger than this is cut down, so nobody can ask for all rows in one page
+  data:
+    web:
+      pageable:
+        max-page-size: 50
+
 server:
   port: 8080
 
