@@ -128,6 +128,23 @@ class BookControllerTest {
     }
 
     @Test
+    void count_withoutAuthor_returns400() throws Exception {
+        mockMvc.perform(get("/api/books/count"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Не вказано параметр 'author'"));
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
+    void cheap_tooLargeSize_returns400() throws Exception {
+        mockMvc.perform(get("/api/books/cheap").param("size", "500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.details").isArray());
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
     void getOne_returns200WithDetails() throws Exception {
         when(bookService.findById(1L)).thenReturn(sampleDetail());
 

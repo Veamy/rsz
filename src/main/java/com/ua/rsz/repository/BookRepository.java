@@ -25,6 +25,12 @@ public interface BookRepository {
      */
     Page<Book> findPage(String genre, String author, Pageable pageable);
 
+    /** One page of books under 250 UAH, cheapest first (read from the books_cheap view). */
+    Page<Book> findCheap(Pageable pageable);
+
+    /** How many books have this text in the author name (the count_books_by_author function). */
+    long countByAuthor(String authorPart);
+
     Optional<Book> findById(Long id);
 
     /** Creates a new book (when id is null) or replaces an existing one. */

@@ -175,6 +175,45 @@ class BookApiIntegrationTest {
     }
 
     @Test
+    void cheap_readsFromView_onlyUnder250_cheapestFirst() throws Exception {
+        givenBook("Дорога", "Роман", "400.00");
+        givenBook("Дешева", "Роман", "90.00");
+        givenBook("Майже 250", "Роман", "249.99");
+        givenBook("Рівно 250", "Роман", "250.00");     // not "under 250", so not in the view
+
+        mockMvc.perform(get("/api/books/cheap"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].title").value("Дешева"))
+                .andExpect(jsonPath("$.content[1].title").value("Майже 250"));
+    }
+
+    @Test
+    void cheap_pagesOverView_withCountQuery() throws Exception {
+        for (int i = 1; i <= 7; i++) {
+            givenBook("Книга " + i, "Роман", (100 + i) + ".00");
+        }
+
+        mockMvc.perform(get("/api/books/cheap").param("page", "1").param("size", "5"))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(7))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content[0].title").value("Книга 6"));
+    }
+
+    @Test
+    void count_callsStoredFunction_partOfNameIgnoringCase() throws Exception {
+        givenBook("Ворошиловград", "Роман", "385.00", "Сергій Жадан");
+        givenBook("Інтернат", "Роман", "360.00", "Сергій Жадан");
+        givenBook("Місто", "Роман", "310.00", "Валер'ян Підмогильний");
+
+        mockMvc.perform(get("/api/books/count").param("author", "жадан"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.author").value("жадан"))
+                .andExpect(jsonPath("$.count").value(2));
+    }
+
+    @Test
     void fullCycle_create_read_update_delete() throws Exception {
         long id = givenBook("Інтернат", "Роман");
 

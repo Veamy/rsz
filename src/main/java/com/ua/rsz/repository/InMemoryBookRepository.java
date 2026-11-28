@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,24 @@ public class InMemoryBookRepository implements BookRepository {
         int from = (int) Math.min(pageable.getOffset(), matching.size());
         int to = Math.min(from + pageable.getPageSize(), matching.size());
         return new PageImpl<>(matching.subList(from, to), pageable, matching.size());
+    }
+
+    @Override
+    public Page<Book> findCheap(Pageable pageable) {
+        List<Book> cheap = findAll().stream()
+                .filter(book -> book.getPrice().compareTo(new BigDecimal("250")) < 0)
+                .sorted(Comparator.comparing(Book::getPrice).thenComparing(Book::getId))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), cheap.size());
+        int to = Math.min(from + pageable.getPageSize(), cheap.size());
+        return new PageImpl<>(cheap.subList(from, to), pageable, cheap.size());
+    }
+
+    @Override
+    public long countByAuthor(String authorPart) {
+        return findAll().stream()
+                .filter(book -> book.getAuthor().toLowerCase().contains(authorPart.toLowerCase()))
+                .count();
     }
 
     /** Builds a comparator from Sort, reading each property by name (e.g. "price"); ties go by id. */

@@ -5,10 +5,12 @@ import com.ua.rsz.exception.BookNotFoundException;
 import com.ua.rsz.exception.InvalidSortException;
 import com.ua.rsz.repository.BookRepository;
 import com.ua.rsz.service.mapper.BookMapper;
+import com.ua.rsz.web.dto.AuthorCountDto;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
 import com.ua.rsz.web.dto.PageDto;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,17 @@ public class BookServiceImpl implements BookService {
     public PageDto<BookCardDto> findPage(String genre, String author, Pageable pageable) {
         checkSort(pageable.getSort());
         return mapper.toCardPage(repository.findPage(genre, author, pageable));
+    }
+
+    @Override
+    public PageDto<BookCardDto> findCheap(int page, int size) {
+        // no sort here: the view query already orders by price
+        return mapper.toCardPage(repository.findCheap(PageRequest.of(page, size)));
+    }
+
+    @Override
+    public AuthorCountDto countByAuthor(String author) {
+        return new AuthorCountDto(author, repository.countByAuthor(author));
     }
 
     private static void checkSort(Sort sort) {

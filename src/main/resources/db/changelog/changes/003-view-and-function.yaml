@@ -1,0 +1,31 @@
+# A view and a stored function, to see that they exist and how to call them from Java.
+databaseChangeLog:
+  # VIEW: a saved, named query that you read like a table. Here: books under 250 UAH.
+  # It has all the book columns, so Hibernate can read its rows as Book entities.
+  - changeSet:
+      id: 003-create-books-cheap-view
+      author: rsz
+      changes:
+        - createView:
+            viewName: books_cheap
+            replaceIfExists: true
+            selectQuery: >-
+              SELECT id, title, author, price, published_year, genre, pages, cover_url, description
+              FROM books
+              WHERE price < 250
+
+  # FUNCTION: named code inside the database that returns a value.
+  # count_books_by_author('жадан') → how many books have this text in the author name.
+  - changeSet:
+      id: 003-create-count-books-by-author-function
+      author: rsz
+      changes:
+        - sql:
+            splitStatements: false     # the body has ";" inside, keep it one statement
+            sql: >-
+              CREATE OR REPLACE FUNCTION count_books_by_author(author_part text)
+              RETURNS bigint
+              LANGUAGE sql
+              AS $$
+                SELECT count(*) FROM books WHERE author ILIKE '%' || author_part || '%';
+              $$;

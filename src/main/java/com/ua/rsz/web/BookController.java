@@ -1,6 +1,7 @@
 package com.ua.rsz.web;
 
 import com.ua.rsz.service.BookService;
+import com.ua.rsz.web.dto.AuthorCountDto;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
@@ -19,6 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.List;
 
@@ -26,6 +30,8 @@ import java.util.List;
  * REST API for books. It only handles HTTP: take the request, return a DTO.
  *   GET    /api/books?genre=..  → list of book cards (genre is optional)
  *   GET    /api/books/page      → one page of cards: ?page=0&size=10&sort=price,desc&genre=..&author=..
+ *   GET    /api/books/cheap     → books under 250 UAH, from the SQL view books_cheap
+ *   GET    /api/books/count?author=..  → number of books by author, from a stored function
  *   GET    /api/books/{id}      → one book with details
  *   POST   /api/books           → create, 201
  *   PUT    /api/books/{id}      → update, 200
@@ -57,6 +63,19 @@ public class BookController {
                                      @RequestParam(required = false) String author,
                                      @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         return bookService.findPage(genre, author, pageable);
+    }
+
+    /** Books under 250 UAH, cheapest first. Read from the SQL view books_cheap. */
+    @GetMapping("/cheap")
+    public PageDto<BookCardDto> cheap(@RequestParam(defaultValue = "0") @Min(0) int page,
+                                      @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return bookService.findCheap(page, size);
+    }
+
+    /** How many books have this text in the author name. Calls the stored function. */
+    @GetMapping("/count")
+    public AuthorCountDto countByAuthor(@RequestParam @NotBlank String author) {
+        return bookService.countByAuthor(author);
     }
 
     @GetMapping("/{id}")

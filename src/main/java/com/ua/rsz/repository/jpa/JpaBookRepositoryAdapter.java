@@ -45,6 +45,16 @@ public class JpaBookRepositoryAdapter implements BookRepository {
         return jpa.findPage(genreValue, authorPattern, pageable);
     }
 
+    @Override
+    public Page<Book> findCheap(Pageable pageable) {
+        return jpa.findCheap(pageable);
+    }
+
+    @Override
+    public long countByAuthor(String authorPart) {
+        return jpa.countByAuthor(authorPart);
+    }
+
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

@@ -33,4 +33,18 @@ public interface BookJpaRepository extends JpaRepository<Book, Long> {
     Page<Book> findPage(@Param("genre") String genre,
                         @Param("authorPattern") String authorPattern,
                         Pageable pageable);
+
+    /**
+     * Reads the books_cheap VIEW with native SQL (JPQL knows only entities, not views).
+     * For a native query with paging Spring needs a separate countQuery for totalElements.
+     * The order is fixed in SQL, so the pageable passed here must have no sort.
+     */
+    @Query(value = "SELECT * FROM books_cheap ORDER BY price, id",
+           countQuery = "SELECT count(*) FROM books_cheap",
+           nativeQuery = true)
+    Page<Book> findCheap(Pageable pageable);
+
+    /** Calls the stored function count_books_by_author. */
+    @Query(value = "SELECT count_books_by_author(:authorPart)", nativeQuery = true)
+    long countByAuthor(@Param("authorPart") String authorPart);
 }

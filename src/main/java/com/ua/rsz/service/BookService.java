@@ -1,5 +1,6 @@
 package com.ua.rsz.service;
 
+import com.ua.rsz.web.dto.AuthorCountDto;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
@@ -24,6 +25,12 @@ public interface BookService {
      * @param author part of the author name; null or blank means any
      */
     PageDto<BookCardDto> findPage(String genre, String author, Pageable pageable);
+
+    /** One page of books under 250 UAH, cheapest first (from the SQL view). */
+    PageDto<BookCardDto> findCheap(int page, int size);
+
+    /** How many books have this text in the author name (from the stored function). */
+    AuthorCountDto countByAuthor(String author);
 
     BookDetailDto findById(Long id);
 

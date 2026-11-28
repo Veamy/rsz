@@ -9,7 +9,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import java.util.List;
 
@@ -52,6 +54,26 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleBadSort(InvalidSortException ex) {
         return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
+    }
+
+    /** A required query parameter is missing, e.g. /api/books/count without ?author → 400. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleMissingParam(MissingServletRequestParameterException ex) {
+        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Bad Request",
+                "Не вказано параметр '" + ex.getParameterName() + "'");
+    }
+
+    /** A query parameter breaks @Min/@Max/@NotBlank, e.g. ?size=500 → 400. */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleParamValidation(HandlerMethodValidationException ex) {
+        List<String> details = ex.getAllErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .sorted()
+                .toList();
+        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Bad Request",
+                "Некоректні параметри запиту", details);
     }
 
     /** A path or query value has the wrong type, e.g. /api/books/abc → 400. */
