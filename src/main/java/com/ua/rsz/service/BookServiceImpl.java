@@ -2,15 +2,22 @@ package com.ua.rsz.service;
 
 import com.ua.rsz.domain.Book;
 import com.ua.rsz.exception.BookNotFoundException;
+import com.ua.rsz.exception.InvalidSortException;
 import com.ua.rsz.repository.BookRepository;
 import com.ua.rsz.service.mapper.BookMapper;
+import com.ua.rsz.web.dto.AuthorCountDto;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
+import com.ua.rsz.web.dto.PageDto;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Implements {@link BookService}. Spring passes the dependencies into the constructor.
@@ -22,6 +29,10 @@ import java.util.List;
 @Service
 @Transactional(readOnly = true)
 public class BookServiceImpl implements BookService {
+
+    /** Fields the client may sort by. Anything else gives 400, not a database error. */
+    private static final Set<String> SORTABLE = Set.of(
+            "id", "title", "author", "price", "publishedYear", "genre", "pages");
 
     private final BookRepository repository;
     private final BookMapper mapper;
@@ -39,6 +50,31 @@ public class BookServiceImpl implements BookService {
         return books.stream()
                 .map(mapper::toCard)
                 .toList();
+    }
+
+    @Override
+    public PageDto<BookCardDto> findPage(String genre, String author, Pageable pageable) {
+        checkSort(pageable.getSort());
+        return mapper.toCardPage(repository.findPage(genre, author, pageable));
+    }
+
+    @Override
+    public PageDto<BookCardDto> findCheap(int page, int size) {
+        // no sort here: the view query already orders by price
+        return mapper.toCardPage(repository.findCheap(PageRequest.of(page, size)));
+    }
+
+    @Override
+    public AuthorCountDto countByAuthor(String author) {
+        return new AuthorCountDto(author, repository.countByAuthor(author));
+    }
+
+    private static void checkSort(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE.contains(order.getProperty())) {
+                throw new InvalidSortException(order.getProperty());
+            }
+        }
     }
 
     @Override

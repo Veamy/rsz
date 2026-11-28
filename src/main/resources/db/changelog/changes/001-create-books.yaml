@@ -1,0 +1,25 @@
+# Creates the books table. Names and types must match the Book entity,
+# otherwise "ddl-auto: validate" stops the app at startup.
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-books
+      author: rsz
+      changes:
+        - createTable:
+            tableName: books
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true          # IDENTITY column, matches @GeneratedValue(IDENTITY)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column: { name: title,          type: VARCHAR(255),  constraints: { nullable: false } }
+              - column: { name: author,         type: VARCHAR(255),  constraints: { nullable: false } }
+              - column: { name: price,          type: "NUMERIC(10,2)", constraints: { nullable: false } }
+              - column: { name: published_year, type: INTEGER,       constraints: { nullable: false } }
+              - column: { name: genre,          type: VARCHAR(255),  constraints: { nullable: false } }
+              - column: { name: pages,          type: INTEGER,       constraints: { nullable: false } }
+              - column: { name: cover_url,      type: VARCHAR(255) }
+              - column: { name: description,    type: VARCHAR(2000) }

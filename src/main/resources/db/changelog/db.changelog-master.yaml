@@ -1,0 +1,11 @@
+# Master changelog: the one entry point for all migrations.
+# Each change lives in its own file under changes/ and is included here in order.
+# Never edit a changeSet that was already applied: Liquibase stores its checksum and
+# the app will fail to start. Add a NEW file instead.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/001-create-books.yaml
+  - include:
+      file: db/changelog/changes/002-seed-books.yaml
+  - include:
+      file: db/changelog/changes/003-view-and-function.yaml

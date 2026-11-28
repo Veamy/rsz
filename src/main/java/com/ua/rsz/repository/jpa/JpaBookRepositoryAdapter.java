@@ -3,6 +3,8 @@ package com.ua.rsz.repository.jpa;
 import com.ua.rsz.domain.Book;
 import com.ua.rsz.repository.BookRepository;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
@@ -34,6 +36,27 @@ public class JpaBookRepositoryAdapter implements BookRepository {
     @Override
     public List<Book> findByGenre(String genre) {
         return jpa.findByGenreIgnoreCaseOrderById(genre);
+    }
+
+    @Override
+    public Page<Book> findPage(String genre, String author, Pageable pageable) {
+        String genreValue = isBlank(genre) ? null : genre.toLowerCase();
+        String authorPattern = isBlank(author) ? null : "%" + author.toLowerCase() + "%";
+        return jpa.findPage(genreValue, authorPattern, pageable);
+    }
+
+    @Override
+    public Page<Book> findCheap(Pageable pageable) {
+        return jpa.findCheap(pageable);
+    }
+
+    @Override
+    public long countByAuthor(String authorPart) {
+        return jpa.countByAuthor(authorPart);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     @Override

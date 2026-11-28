@@ -5,6 +5,9 @@
 | Операція | Метод і шлях | Успіх | Помилка |
 |---|---|---|---|
 | Перелік (фільтр за жанром) | `GET /api/books?genre=...` | `200` | — |
+| Сторінка з сортуванням і фільтром | `GET /api/books/page?page=&size=&sort=&genre=&author=` | `200` | `400` (невідоме поле сортування) |
+| Дешеві книги (SQL VIEW) | `GET /api/books/cheap?page=&size=` | `200` | `400` (`size` > 50) |
+| Кількість книг автора (функція БД) | `GET /api/books/count?author=...` | `200` | `400` (без `author`) |
 | Одна книга | `GET /api/books/{id}` | `200` | `404` |
 | Створити | `POST /api/books` | `201` | — |
 | Оновити | `PUT /api/books/{id}` | `200` | `404` |
@@ -34,6 +37,81 @@ curl -s -G --data-urlencode "genre=роман" http://localhost:8080/api/books
 ```
 
 Відповідь `200`: лише «Місто» і «Ворошиловград».
+
+## 2a. Пагінація і сортування (заняття 2.3)
+
+Стартові дані — 22 книги з міграції Liquibase. Параметри: `page` (з 0), `size` (за замовчуванням 10,
+максимум 50), `sort=поле,asc|desc`. Сортувати можна за `id`, `title`, `author`, `price`,
+`publishedYear`, `genre`, `pages`.
+
+Перша сторінка:
+
+```bash
+curl -s "http://localhost:8080/api/books/page?page=0&size=10"
+```
+
+```json
+{"content":[{"id":1,"title":"Кобзар",...}, ... {"id":10,"title":"Захар Беркут",...}],
+ "page":0,"size":10,"totalElements":22,"totalPages":3}
+```
+
+Друга сторінка — інші 10 книг (id 11–20):
+
+```bash
+curl -s "http://localhost:8080/api/books/page?page=1&size=10"
+```
+
+```json
+{"content":[{"id":11,"title":"Енеїда",...}, ... {"id":20,"title":"Чорна рада",...}],
+ "page":1,"size":10,"totalElements":22,"totalPages":3}
+```
+
+Найдорожчі спочатку:
+
+```bash
+curl -s "http://localhost:8080/api/books/page?size=3&sort=price,desc"
+```
+
+Відповідь: «Музей покинутих секретів» (520), «Кобзар» (420), «Сад Гетсиманський» (410).
+
+Фільтр: жанр (точно, без регістру) і частина імені автора:
+
+```bash
+curl -s -G --data-urlencode "genre=роман" --data-urlencode "author=багряний" \
+  http://localhost:8080/api/books/page
+```
+
+Відповідь: «Тигролови», «Сад Гетсиманський».
+
+Невідоме поле сортування:
+
+```bash
+curl -s "http://localhost:8080/api/books/page?sort=color"
+```
+
+```json
+{"status":400,"error":"Bad Request","message":"Невідоме поле для сортування: 'color'","details":[]}
+```
+
+## 2b. SQL VIEW і збережена функція (заняття 2.3)
+
+Книги дешевші за 250 грн, з view `books_cheap`, найдешевші спочатку:
+
+```bash
+curl -s "http://localhost:8080/api/books/cheap?page=0&size=5"
+```
+
+Відповідь: `totalElements` 9, спершу «Intermezzo» (115), «Камінний хрест» (120), «Кайдашева сім'я» (180)…
+
+Кількість книг автора, функція `count_books_by_author`:
+
+```bash
+curl -s -G --data-urlencode "author=костенко" http://localhost:8080/api/books/count
+```
+
+```json
+{"author":"костенко","count":2}
+```
 
 ## 3. Одна книга з деталями
 
@@ -67,12 +145,12 @@ curl -i -X POST http://localhost:8080/api/books \
        "description":"Вчитель Паша їде через охоплене війною місто по племінника."}'
 ```
 
-Відповідь `201` — створена книга з новим `id` (наприклад `6`).
+Відповідь `201` — створена книга з новим `id` (на чистій базі — `23`, бо 22 книги вже є з міграції).
 
 ## 5. Оновити книгу
 
 ```bash
-curl -i -X PUT http://localhost:8080/api/books/6 \
+curl -i -X PUT http://localhost:8080/api/books/23 \
   -H "Content-Type: application/json" \
   -d '{"title":"Інтернат","author":"Сергій Жадан","price":299.00,"publishedYear":2017,
        "genre":"Роман","pages":336}'
@@ -83,7 +161,7 @@ curl -i -X PUT http://localhost:8080/api/books/6 \
 ## 6. Видалити книгу
 
 ```bash
-curl -i -X DELETE http://localhost:8080/api/books/6
+curl -i -X DELETE http://localhost:8080/api/books/23
 ```
 
 Відповідь `204` без тіла. Повторне видалення або неіснуючий id — `404`.

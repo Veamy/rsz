@@ -1,10 +1,14 @@
 package com.ua.rsz.web;
 
 import com.ua.rsz.service.BookService;
+import com.ua.rsz.web.dto.AuthorCountDto;
 import com.ua.rsz.web.dto.BookCardDto;
 import com.ua.rsz.web.dto.BookDetailDto;
 import com.ua.rsz.web.dto.BookRequest;
+import com.ua.rsz.web.dto.PageDto;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,12 +20,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.List;
 
 /**
  * REST API for books. It only handles HTTP: take the request, return a DTO.
  *   GET    /api/books?genre=..  → list of book cards (genre is optional)
+ *   GET    /api/books/page      → one page of cards: ?page=0&size=10&sort=price,desc&genre=..&author=..
+ *   GET    /api/books/cheap     → books under 250 UAH, from the SQL view books_cheap
+ *   GET    /api/books/count?author=..  → number of books by author, from a stored function
  *   GET    /api/books/{id}      → one book with details
  *   POST   /api/books           → create, 201
  *   PUT    /api/books/{id}      → update, 200
@@ -41,6 +51,31 @@ public class BookController {
     @GetMapping
     public List<BookCardDto> list(@RequestParam(required = false) String genre) {
         return bookService.findAll(genre);
+    }
+
+    /**
+     * Paged and sorted list. Spring builds the Pageable from the query:
+     * page (from 0), size, sort=field,asc|desc (repeat sort for several fields).
+     * Without parameters: first page, 10 books, sorted by id.
+     */
+    @GetMapping("/page")
+    public PageDto<BookCardDto> page(@RequestParam(required = false) String genre,
+                                     @RequestParam(required = false) String author,
+                                     @PageableDefault(size = 10, sort = "id") Pageable pageable) {
+        return bookService.findPage(genre, author, pageable);
+    }
+
+    /** Books under 250 UAH, cheapest first. Read from the SQL view books_cheap. */
+    @GetMapping("/cheap")
+    public PageDto<BookCardDto> cheap(@RequestParam(defaultValue = "0") @Min(0) int page,
+                                      @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return bookService.findCheap(page, size);
+    }
+
+    /** How many books have this text in the author name. Calls the stored function. */
+    @GetMapping("/count")
+    public AuthorCountDto countByAuthor(@RequestParam @NotBlank String author) {
+        return bookService.countByAuthor(author);
     }
 
     @GetMapping("/{id}")

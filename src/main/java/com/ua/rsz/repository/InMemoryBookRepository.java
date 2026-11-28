@@ -1,9 +1,15 @@
 package com.ua.rsz.repository;
 
 import com.ua.rsz.domain.Book;
+import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +41,50 @@ public class InMemoryBookRepository implements BookRepository {
         return findAll().stream()
                 .filter(book -> book.getGenre() != null && book.getGenre().equalsIgnoreCase(genre))
                 .toList();
+    }
+
+    @Override
+    public Page<Book> findPage(String genre, String author, Pageable pageable) {
+        List<Book> matching = findAll().stream()
+                .filter(book -> genre == null || genre.isBlank() || book.getGenre().equalsIgnoreCase(genre))
+                .filter(book -> author == null || author.isBlank()
+                        || book.getAuthor().toLowerCase().contains(author.toLowerCase()))
+                .sorted(comparatorFor(pageable.getSort()))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), matching.size());
+        int to = Math.min(from + pageable.getPageSize(), matching.size());
+        return new PageImpl<>(matching.subList(from, to), pageable, matching.size());
+    }
+
+    @Override
+    public Page<Book> findCheap(Pageable pageable) {
+        List<Book> cheap = findAll().stream()
+                .filter(book -> book.getPrice().compareTo(new BigDecimal("250")) < 0)
+                .sorted(Comparator.comparing(Book::getPrice).thenComparing(Book::getId))
+                .toList();
+        int from = (int) Math.min(pageable.getOffset(), cheap.size());
+        int to = Math.min(from + pageable.getPageSize(), cheap.size());
+        return new PageImpl<>(cheap.subList(from, to), pageable, cheap.size());
+    }
+
+    @Override
+    public long countByAuthor(String authorPart) {
+        return findAll().stream()
+                .filter(book -> book.getAuthor().toLowerCase().contains(authorPart.toLowerCase()))
+                .count();
+    }
+
+    /** Builds a comparator from Sort, reading each property by name (e.g. "price"); ties go by id. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Comparator<Book> comparatorFor(Sort sort) {
+        Comparator<Book> result = (a, b) -> 0;
+        for (Sort.Order order : sort) {
+            Comparator<Book> byProperty = Comparator.comparing(
+                    book -> (Comparable) new BeanWrapperImpl(book).getPropertyValue(order.getProperty()),
+                    Comparator.nullsLast(Comparator.naturalOrder()));
+            result = result.thenComparing(order.isAscending() ? byProperty : byProperty.reversed());
+        }
+        return result.thenComparing(Book::getId);
     }
 
     @Override

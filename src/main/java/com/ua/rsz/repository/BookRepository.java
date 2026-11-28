@@ -1,6 +1,8 @@
 package com.ua.rsz.repository;
 
 import com.ua.rsz.domain.Book;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +17,19 @@ public interface BookRepository {
 
     /** Books of one genre, case does not matter. */
     List<Book> findByGenre(String genre);
+
+    /**
+     * One page of books, sorted as the pageable says.
+     * @param genre  exact genre, case does not matter; null means any
+     * @param author part of the author name, case does not matter; null means any
+     */
+    Page<Book> findPage(String genre, String author, Pageable pageable);
+
+    /** One page of books under 250 UAH, cheapest first (read from the books_cheap view). */
+    Page<Book> findCheap(Pageable pageable);
+
+    /** How many books have this text in the author name (the count_books_by_author function). */
+    long countByAuthor(String authorPart);
 
     Optional<Book> findById(Long id);
 
