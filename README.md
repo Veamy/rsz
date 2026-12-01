@@ -241,3 +241,77 @@ docker compose exec postgres psql -U bookstore -d bookstore -c "SELECT count_boo
 
 Плюс модульні тести сервісу (маппінг `Page` → `PageDto`, білий список сортування) і тести
 контролера (`Pageable` з параметрів, значення за замовчуванням, `400` на `size=500` і без `author`).
+
+## Заняття 2.5 — повнотекстовий пошук і тести репозиторію
+
+### Повнотекстовий пошук (FTS)
+
+`GET /api/books/search?q=...` — пошук за **словами** в назві, авторі й описі.
+
+Міграція `004-fts-search-vector.yaml` (новий changeSet, старі не чіпаємо):
+1. колонка `search_vector` типу `tsvector` — слова книги у вигляді, зручному для пошуку;
+2. заповнення для наявних книг;
+3. **GIN-індекс** — пошук `@@` не перебирає всі рядки;
+4. **тригер** `BEFORE INSERT OR UPDATE` — перераховує вектор з полів рядка, тож він завжди
+   відповідає поточному тексту, і Java-код про нього взагалі не знає.
+
+Конфігурація `'simple'`: ділить текст на слова й переводить у нижній регістр без стемінгу
+(вбудованої української конфігурації в PostgreSQL немає). Ваги: назва `A`, автор `B`,
+опис `C` — тому `ts_rank` ставить книгу зі словом у назві вище.
+
+Колонку `search_vector` **не замаплено** в `Book`: це суто колонка БД, а `ddl-auto: validate`
+перевіряє лише поля сутності.
+
+Запит — нативний SQL, бо в JPQL немає операторів повнотекстового пошуку:
+
+```sql
+SELECT * FROM books
+WHERE search_vector @@ plainto_tsquery('simple', :q)       -- усі слова запиту (І)
+ORDER BY ts_rank(search_vector, plainto_tsquery('simple', :q)) DESC, id
+```
+
+Чим відрізняється від `LIKE '%…%'`: шукає цілі слова («Ворошилов» не знайде «Ворошиловград»),
+кілька слів звужують результат, є ранжування за релевантністю, і завдяки GIN-індексу не
+потрібен перебір усієї таблиці.
+
+### Фільтр і пагінація
+
+Залишились з 2.3: `GET /api/books/page?page=&size=&sort=поле,asc|desc&genre=&author=`.
+
+### Тести репозиторію: `BookJpaRepositoryDataJpaTest`
+
+`@DataJpaTest` піднімає лише JPA, репозиторії й Liquibase — без веб-шару й сервісу, тому
+перевіряє саме **запити**. Особливості:
+- `@AutoConfigureTestDatabase(replace = NONE)` — інакше `@DataJpaTest` підставив би вбудовану
+  БД у пам'яті; так лишається реальний PostgreSQL з Testcontainers;
+- Liquibase створює ту саму схему, view, функцію й тригер, що й у проді;
+- кожен тест іде в транзакції, яка **відкочується** наприкінці; тест спершу видаляє стартові
+  книги й зберігає лише свої (через `TestEntityManager`), тому не залежить ні від сіду, ні від
+  інших тестів;
+- перед нативними запитами `flush()` — щоб рядки дійшли до БД і спрацював тригер.
+
+Що перевірено:
+
+| Тест | Що доводить |
+|---|---|
+| `page_returnsRequestedSize_andTotals` | 25 книг, `size=10` → 10 у вмісті, `totalElements=25`, 3 сторінки |
+| `page_sortsByPriceDesc` | сортування за ціною спадає |
+| `page_filtersByGenreAndAuthorPart_ignoringCase` | фільтр жанру й частини автора без регістру |
+| `search_findsByWholeWord_notBySubstring` | ціле слово знаходиться, частина слова — ні |
+| `search_lookAtTitleAuthorAndDescription` | шукає в авторі й описі теж |
+| `search_severalWords_allMustMatch_soResultNarrows` | друге слово звужує результат |
+| `search_ranksTitleMatchAboveDescriptionMatch` | **релевантність**: слово в назві вище, ніж в описі |
+| `search_triggerUpdatesVector_whenTitleChanges` | після `UPDATE` тригер перебудовує вектор |
+| `cheapView_returnsOnlyBooksUnder250_cheapestFirst` | VIEW з 2.3 |
+| `countByAuthor_callsFunction_partOfNameIgnoringCase` | збережена функція з 2.3 |
+
+Пошук додатково перевірено наскрізно в `BookApiIntegrationTest` (HTTP → … → Postgres),
+у `BookControllerTest` (порожній `q` → `400`) і в `BookServiceImplTest`.
+
+### N+1 (самостійна робота)
+
+Проблема N+1 виникає, коли в сутності є лінивий зв'язок (`@ManyToOne`, `@OneToMany`), і для
+кожного рядка списку Hibernate довантажує його окремим запитом. У `Book` зв'язків немає: автор —
+звичайний рядок, тому перелік завжди йде **одним** запитом (плюс `COUNT` для сторінки), і N+1
+тут не виникає. Якби автор був окремою сутністю `Author`, це лікувалося б
+`@EntityGraph(attributePaths = {"author"})` або `JOIN FETCH` у запиті.

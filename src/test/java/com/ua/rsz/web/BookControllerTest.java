@@ -142,7 +142,8 @@ class BookControllerTest {
     void search_blankQuery_returns400() throws Exception {
         mockMvc.perform(get("/api/books/search").param("q", "  "))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.details[0]").value("q: запит пошуку не може бути порожнім"));
         verifyNoInteractions(bookService);
     }
 

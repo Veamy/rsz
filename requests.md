@@ -7,6 +7,7 @@
 | Перелік (фільтр за жанром) | `GET /api/books?genre=...` | `200` | — |
 | Сторінка з сортуванням і фільтром | `GET /api/books/page?page=&size=&sort=&genre=&author=` | `200` | `400` (невідоме поле сортування) |
 | Дешеві книги (SQL VIEW) | `GET /api/books/cheap?page=&size=` | `200` | `400` (`size` > 50) |
+| Повнотекстовий пошук | `GET /api/books/search?q=...` | `200` | `400` (порожній `q`) |
 | Кількість книг автора (функція БД) | `GET /api/books/count?author=...` | `200` | `400` (без `author`) |
 | Одна книга | `GET /api/books/{id}` | `200` | `404` |
 | Створити | `POST /api/books` | `201` | — |
@@ -111,6 +112,50 @@ curl -s -G --data-urlencode "author=костенко" http://localhost:8080/api/
 
 ```json
 {"author":"костенко","count":2}
+```
+
+## 2c. Повнотекстовий пошук (заняття 2.5)
+
+Шукає **цілі слова** в назві, авторі й описі, без урахування регістру. Найрелевантніші — першими:
+слово в назві важить більше, ніж в авторі чи описі.
+
+```bash
+curl -s -G --data-urlencode "q=місто" http://localhost:8080/api/books/search
+```
+
+Відповідь: «Місто» (слово в назві), потім «Інтернат» (слово лише в описі).
+
+Кілька слів — мають бути всі, тож результат звужується:
+
+```bash
+curl -s -G --data-urlencode "q=багряний" http://localhost:8080/api/books/search
+```
+
+Відповідь: «Тигролови», «Сад Гетсиманський».
+
+```bash
+curl -s -G --data-urlencode "q=багряний тайзі" http://localhost:8080/api/books/search
+```
+
+Відповідь: лише «Тигролови».
+
+Частина слова **не** знаходиться — це пошук за словом, а не `LIKE`:
+
+```bash
+curl -s -G --data-urlencode "q=Ворошилов" http://localhost:8080/api/books/search
+```
+
+Відповідь: `[]`.
+
+Порожній запит:
+
+```bash
+curl -s "http://localhost:8080/api/books/search?q=%20"
+```
+
+```json
+{"status":400,"error":"Bad Request","message":"Некоректні параметри запиту",
+ "details":["q: запит пошуку не може бути порожнім"]}
 ```
 
 ## 3. Одна книга з деталями
