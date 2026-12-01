@@ -30,6 +30,7 @@ import java.util.List;
  * REST API for books. It only handles HTTP: take the request, return a DTO.
  *   GET    /api/books?genre=..  → list of book cards (genre is optional)
  *   GET    /api/books/page      → one page of cards: ?page=0&size=10&sort=price,desc&genre=..&author=..
+ *   GET    /api/books/search?q= → full-text search by words, most relevant first
  *   GET    /api/books/cheap     → books under 250 UAH, from the SQL view books_cheap
  *   GET    /api/books/count?author=..  → number of books by author, from a stored function
  *   GET    /api/books/{id}      → one book with details
@@ -63,6 +64,15 @@ public class BookController {
                                      @RequestParam(required = false) String author,
                                      @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         return bookService.findPage(genre, author, pageable);
+    }
+
+    /**
+     * Full-text search by words in title, author and description.
+     * Declared before /{id}: a fixed path segment should come before a variable one.
+     */
+    @GetMapping("/search")
+    public List<BookCardDto> search(@RequestParam @NotBlank String q) {
+        return bookService.search(q);
     }
 
     /** Books under 250 UAH, cheapest first. Read from the SQL view books_cheap. */

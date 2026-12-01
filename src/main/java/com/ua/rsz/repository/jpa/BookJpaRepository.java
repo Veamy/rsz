@@ -44,6 +44,19 @@ public interface BookJpaRepository extends JpaRepository<Book, Long> {
            nativeQuery = true)
     Page<Book> findCheap(Pageable pageable);
 
+    /**
+     * Full-text search with native SQL: JPQL has no full-text operators.
+     * plainto_tsquery turns the user's text into a query where all words must match (AND).
+     * @@ is true when the book's search_vector matches the query.
+     * ts_rank gives a relevance score: title words weigh more than author or description words.
+     */
+    @Query(value = """
+            SELECT * FROM books
+            WHERE search_vector @@ plainto_tsquery('simple', :q)
+            ORDER BY ts_rank(search_vector, plainto_tsquery('simple', :q)) DESC, id
+            """, nativeQuery = true)
+    List<Book> searchFullText(@Param("q") String q);
+
     /** Calls the stored function count_books_by_author. */
     @Query(value = "SELECT count_books_by_author(:authorPart)", nativeQuery = true)
     long countByAuthor(@Param("authorPart") String authorPart);

@@ -214,6 +214,29 @@ class BookApiIntegrationTest {
     }
 
     @Test
+    void search_throughAllLayers_findsByWord_mostRelevantFirst() throws Exception {
+        givenBook("Ворошиловград", "Роман", "385.00", "Сергій Жадан");
+        givenBook("Місто", "Роман", "310.00", "Валер'ян Підмогильний");
+
+        mockMvc.perform(get("/api/books/search").param("q", "МІСТО"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Місто"));
+
+        mockMvc.perform(get("/api/books/search").param("q", "Ворошилов"))   // part of a word
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void search_findsBookCreatedThroughApi_triggerFillsVector() throws Exception {
+        long id = givenBook("Месопотамія", "Новела", "300.00", "Сергій Жадан");
+
+        mockMvc.perform(get("/api/books/search").param("q", "месопотамія жадан"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
     void fullCycle_create_read_update_delete() throws Exception {
         long id = givenBook("Інтернат", "Роман");
 
