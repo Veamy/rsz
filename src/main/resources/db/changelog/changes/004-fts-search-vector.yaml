@@ -1,0 +1,50 @@
+# Full-text search (FTS) for books.
+# search_vector holds the words of the book (as a tsvector), so PostgreSQL can find books
+# by WORD (not by substring) and rank them by relevance.
+# The column is NOT in the Book entity: only the database uses it. "ddl-auto: validate"
+# checks only the entity's own columns, so an extra column is fine.
+#
+# Config 'simple': splits text into words and lower-cases them, without language stemming.
+# PostgreSQL has no built-in Ukrainian config, so 'simple' is the safe choice.
+# Weights: a word in the title (A) counts more than in the author (B) or description (C),
+# so ts_rank puts books with the word in the title first.
+databaseChangeLog:
+  - changeSet:
+      id: 004-fts-search-vector
+      author: rsz
+      changes:
+        # 1. the column
+        - sql: { sql: "ALTER TABLE books ADD COLUMN search_vector tsvector" }
+
+        # 2. fill it for the books that already exist
+        - sql:
+            sql: >-
+              UPDATE books SET search_vector =
+                  setweight(to_tsvector('simple', coalesce(title, '')), 'A')
+               || setweight(to_tsvector('simple', coalesce(author, '')), 'B')
+               || setweight(to_tsvector('simple', coalesce(description, '')), 'C')
+
+        # 3. GIN index: makes "search_vector @@ query" fast without reading every row
+        - sql: { sql: "CREATE INDEX idx_books_search_vector ON books USING GIN (search_vector)" }
+
+        # 4. trigger function: builds the vector from the NEW row
+        - sql:
+            splitStatements: false
+            sql: >-
+              CREATE OR REPLACE FUNCTION books_search_vector_update() RETURNS trigger AS $$
+              BEGIN
+                NEW.search_vector :=
+                    setweight(to_tsvector('simple', coalesce(NEW.title, '')), 'A')
+                 || setweight(to_tsvector('simple', coalesce(NEW.author, '')), 'B')
+                 || setweight(to_tsvector('simple', coalesce(NEW.description, '')), 'C');
+                RETURN NEW;
+              END;
+              $$ LANGUAGE plpgsql;
+
+        # 5. the trigger: on every insert, and on update of the text fields,
+        #    so the vector always matches the current text
+        - sql:
+            sql: >-
+              CREATE TRIGGER trg_books_search_vector
+              BEFORE INSERT OR UPDATE OF title, author, description ON books
+              FOR EACH ROW EXECUTE FUNCTION books_search_vector_update()
