@@ -59,6 +59,13 @@ public class BookServiceImpl implements BookService {
     }
 
     @Override
+    public List<BookCardDto> search(String query) {
+        return repository.search(query.trim()).stream()
+                .map(mapper::toCard)
+                .toList();
+    }
+
+    @Override
     public PageDto<BookCardDto> findCheap(int page, int size) {
         // no sort here: the view query already orders by price
         return mapper.toCardPage(repository.findCheap(PageRequest.of(page, size)));

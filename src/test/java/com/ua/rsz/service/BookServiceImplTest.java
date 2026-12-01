@@ -104,6 +104,16 @@ class BookServiceImplTest {
     }
 
     @Test
+    void search_trimsQuery_andMapsToCards() {
+        when(repository.search("кобзар")).thenReturn(List.of(sampleBook()));
+
+        List<BookCardDto> found = service.search("  кобзар ");
+
+        assertThat(found).extracting(BookCardDto::title).containsExactly("Кобзар");
+        verify(repository).search("кобзар");
+    }
+
+    @Test
     void findById_existing_returnsDetails() {
         when(repository.findById(1L)).thenReturn(Optional.of(sampleBook()));
 

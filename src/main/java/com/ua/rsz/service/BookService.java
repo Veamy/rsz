@@ -26,6 +26,9 @@ public interface BookService {
      */
     PageDto<BookCardDto> findPage(String genre, String author, Pageable pageable);
 
+    /** Full-text search: books that have all the words, most relevant first. */
+    List<BookCardDto> search(String query);
+
     /** One page of books under 250 UAH, cheapest first (from the SQL view). */
     PageDto<BookCardDto> findCheap(int page, int size);
 

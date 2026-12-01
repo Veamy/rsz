@@ -30,6 +30,7 @@ import java.util.List;
  * REST API for books. It only handles HTTP: take the request, return a DTO.
  *   GET    /api/books?genre=..  → list of book cards (genre is optional)
  *   GET    /api/books/page      → one page of cards: ?page=0&size=10&sort=price,desc&genre=..&author=..
+ *   GET    /api/books/search?q= → full-text search by words, most relevant first
  *   GET    /api/books/cheap     → books under 250 UAH, from the SQL view books_cheap
  *   GET    /api/books/count?author=..  → number of books by author, from a stored function
  *   GET    /api/books/{id}      → one book with details
@@ -65,16 +66,25 @@ public class BookController {
         return bookService.findPage(genre, author, pageable);
     }
 
+    /**
+     * Full-text search by words in title, author and description.
+     * Declared before /{id}: a fixed path segment should come before a variable one.
+     */
+    @GetMapping("/search")
+    public List<BookCardDto> search(@RequestParam @NotBlank(message = "q: запит пошуку не може бути порожнім") String q) {
+        return bookService.search(q);
+    }
+
     /** Books under 250 UAH, cheapest first. Read from the SQL view books_cheap. */
     @GetMapping("/cheap")
-    public PageDto<BookCardDto> cheap(@RequestParam(defaultValue = "0") @Min(0) int page,
-                                      @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+    public PageDto<BookCardDto> cheap(@RequestParam(defaultValue = "0") @Min(value = 0, message = "page: номер сторінки не може бути від'ємним") int page,
+                                      @RequestParam(defaultValue = "10") @Min(value = 1, message = "size: щонайменше 1") @Max(value = 50, message = "size: щонайбільше 50") int size) {
         return bookService.findCheap(page, size);
     }
 
     /** How many books have this text in the author name. Calls the stored function. */
     @GetMapping("/count")
-    public AuthorCountDto countByAuthor(@RequestParam @NotBlank String author) {
+    public AuthorCountDto countByAuthor(@RequestParam @NotBlank(message = "author: автор не може бути порожнім") String author) {
         return bookService.countByAuthor(author);
     }
 

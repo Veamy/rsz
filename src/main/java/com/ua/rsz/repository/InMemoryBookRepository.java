@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,22 @@ public class InMemoryBookRepository implements BookRepository {
         int from = (int) Math.min(pageable.getOffset(), matching.size());
         int to = Math.min(from + pageable.getPageSize(), matching.size());
         return new PageImpl<>(matching.subList(from, to), pageable, matching.size());
+    }
+
+    /** Simple stand-in for full-text search: every word of the query must be a whole word of the book. */
+    @Override
+    public List<Book> search(String query) {
+        List<String> words = words(query);
+        return findAll().stream()
+                .filter(book -> words(book.getTitle() + " " + book.getAuthor() + " " + book.getDescription())
+                        .containsAll(words))
+                .toList();
+    }
+
+    private static List<String> words(String text) {
+        return Arrays.stream(text.toLowerCase().split("[^\\p{L}\\p{N}']+"))
+                .filter(word -> !word.isBlank())
+                .toList();
     }
 
     @Override

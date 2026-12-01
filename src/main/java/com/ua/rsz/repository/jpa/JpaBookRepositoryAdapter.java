@@ -46,6 +46,11 @@ public class JpaBookRepositoryAdapter implements BookRepository {
     }
 
     @Override
+    public List<Book> search(String query) {
+        return jpa.searchFullText(query);
+    }
+
+    @Override
     public Page<Book> findCheap(Pageable pageable) {
         return jpa.findCheap(pageable);
     }

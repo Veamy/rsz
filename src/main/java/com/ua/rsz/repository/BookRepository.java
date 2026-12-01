@@ -25,6 +25,13 @@ public interface BookRepository {
      */
     Page<Book> findPage(String genre, String author, Pageable pageable);
 
+    /**
+     * Full-text search by words in the title, author and description.
+     * Finds whole words (not parts of words); several words must all be present.
+     * The most relevant books come first.
+     */
+    List<Book> search(String query);
+
     /** One page of books under 250 UAH, cheapest first (read from the books_cheap view). */
     Page<Book> findCheap(Pageable pageable);
 

@@ -128,6 +128,26 @@ class BookControllerTest {
     }
 
     @Test
+    void search_returnsCardsInServiceOrder() throws Exception {
+        when(bookService.search("кобзар")).thenReturn(List.of(
+                new BookCardDto(1L, "Кобзар", "Тарас Шевченко", new BigDecimal("420.00"), null)));
+
+        mockMvc.perform(get("/api/books/search").param("q", "кобзар"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Кобзар"));
+    }
+
+    @Test
+    void search_blankQuery_returns400() throws Exception {
+        mockMvc.perform(get("/api/books/search").param("q", "  "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.details[0]").value("q: запит пошуку не може бути порожнім"));
+        verifyNoInteractions(bookService);
+    }
+
+    @Test
     void count_withoutAuthor_returns400() throws Exception {
         mockMvc.perform(get("/api/books/count"))
                 .andExpect(status().isBadRequest())
