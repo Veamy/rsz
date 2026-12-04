@@ -3,7 +3,44 @@
 Навчальний інтернет-магазин (книгарня) на **Spring Boot 3.4 · Java 21 · Maven · PostgreSQL 16**.
 API: `/api/books`, приклади запитів у [requests.md](requests.md).
 
-## Локальний запуск
+## Як знайти ПЗ в історії git
+
+Кожне заняття — окрема гілка з комітами, яка потім зливається в `main` merge-комітом
+(`git merge --no-ff`). Тому на `main` один merge = одне заняття.
+
+| Заняття | Гілка | Merge-коміт у `main` | Префікс комітів |
+|---|---|---|---|
+| 1.1 | `pz1-1` | `Merge pz1-1: 1.1 books API` | `1.1:` |
+| 1.2 і 1.3 | `pz1-2` | `Merge pz1-2: 1.2 books CRUD` | `1.2:` |
+| 1.4 | `pz1-4` | `Merge pz1-4: 1.4 tests and error handling` | `1.4:` |
+| 1.5 | `pz1-5` | `Merge pz1-5: 1.5 test coverage report` | `1.5:` |
+| 2.1 | `pz2-1` | `Merge pz2-1: 2.1 PostgreSQL and JPA` | `2.1:` |
+| 2.3 | `pz2-3` | `Merge pz2-3: 2.3 Liquibase, pagination, view and function` | `2.3:` |
+| 2.5 | `pz2-5` | `Merge pz2-5: 2.5 full-text search and repository tests` | `2.5:` |
+
+1.3 окремої гілки не має: вона вимагає той самий CRUD своєї сутності, що й 1.2.
+
+Лише заняття (по одному рядку на кожне):
+
+```bash
+git log --oneline --first-parent main
+```
+
+Коміти одного заняття:
+
+```bash
+git log --oneline main --grep="^2.3:"
+```
+
+Що змінило заняття (файли):
+
+```bash
+git diff --stat pz2-1 pz2-3
+```
+
+Подивитись код на момент заняття: `git switch pz1-4` (назад — `git switch main`).
+
+
 
 Застосунку потрібен PostgreSQL. Найпростіше підняти лише БД у Docker, а застосунок запускати з IDE:
 
